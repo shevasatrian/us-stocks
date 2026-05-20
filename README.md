@@ -1,36 +1,86 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# US Stocks Local
 
-## Getting Started
+Local-only Next.js dashboard for U.S. stocks: live quotes via Yahoo Finance, technical + sentiment screening, day-trading vs swing-trading bullish picks, and an AI-powered chat that emits structured trade recommendations.
 
-First, run the development server:
+## Setup
 
-```bash
+```powershell
+npm install
+cp .env.example .env.local
+# edit .env.local — set at least one provider key (see "AI providers" below)
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- `npm run dev` — start dev server on :3000
+- `npm run build && npm start` — production build
+- `npm run typecheck` — TS check without emit
+- `npm run lint`
 
-## Learn More
+## AI providers
 
-To learn more about Next.js, take a look at the following resources:
+The chat bot supports three providers, selected via `AI_PROVIDER` in `.env.local` (or auto-detected from whichever key is set). Restart `npm run dev` after changing the env.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### Anthropic Claude (default)
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```
+AI_PROVIDER=anthropic
+ANTHROPIC_API_KEY=sk-ant-...
+ANTHROPIC_MODEL=claude-sonnet-4-6      # or claude-opus-4-7
+```
 
-## Deploy on Vercel
+### OpenAI
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```
+AI_PROVIDER=openai
+OPENAI_API_KEY=sk-...
+OPENAI_MODEL=gpt-4o                     # or gpt-5, gpt-4.1-mini
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+### OpenRouter (one key → many models: GPT, Claude, Gemini, Llama, Mistral, …)
+
+```
+AI_PROVIDER=openai
+OPENAI_API_KEY=sk-or-...
+OPENAI_BASE_URL=https://openrouter.ai/api/v1
+OPENAI_MODEL=anthropic/claude-sonnet-4   # any model id from openrouter.ai/models
+```
+
+### Ollama (local, free, no API key)
+
+Run a tool-call-capable model first:
+```powershell
+ollama pull qwen2.5:7b
+ollama serve   # if not already running
+```
+
+Then:
+```
+AI_PROVIDER=openai
+OPENAI_API_KEY=ollama
+OPENAI_BASE_URL=http://localhost:11434/v1
+OPENAI_MODEL=qwen2.5:7b                  # or llama3.1:8b, mistral-small, etc.
+```
+Note: reasoning quality on small local models is lower than frontier APIs; pick Qwen 2.5+ or Llama 3.1+ for working tool calls.
+
+### Google Gemini
+
+```
+AI_PROVIDER=gemini
+GOOGLE_API_KEY=...
+GOOGLE_MODEL=gemini-2.5-flash            # or gemini-2.5-pro
+```
+
+## What runs where
+
+- All market data is fetched server-side through `src/lib/yahoo/client.ts` (wraps `yahoo-finance2`).
+- Screener algorithms in `src/lib/screener/{swing,day,bullish}.ts`.
+- Trade-plan math (entry/stop/targets/duration) in `src/lib/trade/plan.ts` — pure math, no LLM.
+- AI providers in `src/lib/ai/providers/` — three adapters behind a common `ChatProvider` interface. All emit the same SSE event vocabulary so the UI is provider-agnostic. The bot only recommends symbols already surfaced by the screener.
+
+## Disclaimer
+
+For personal informational use only. Not investment advice. Quotes may be delayed up to ~15 minutes.
